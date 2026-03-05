@@ -362,10 +362,28 @@
   jaspResults[["confusionTable"]] <- table
   if (ready) {
     classificationResult <- jaspResults[["classificationResult"]]$object
+    confTable <- classificationResult[["confTable"]]
+    targetLevels <- levels(dataset[, options[["target"]]])
+    if (length(targetLevels) == 0) {
+      targetLevels <- sort(unique(c(rownames(confTable), colnames(confTable))))
+    }
+    fullConfTable <- matrix(
+      0,
+      nrow = length(targetLevels),
+      ncol = length(targetLevels),
+      dimnames = list(targetLevels, targetLevels)
+    )
+    if (!is.null(confTable) && length(confTable) > 0) {
+      predLevels <- intersect(rownames(confTable), targetLevels)
+      realLevels <- intersect(colnames(confTable), targetLevels)
+      if (length(predLevels) > 0 && length(realLevels) > 0) {
+        fullConfTable[predLevels, realLevels] <- confTable[predLevels, realLevels, drop = FALSE]
+      }
+    }
     if (!options[["confusionTranspose"]]) {
-     table$addColumnInfo(name = "obs_name", title = "", type = "string")
+      table$addColumnInfo(name = "obs_name", title = "", type = "string")
       table$addColumnInfo(name = "varname_obs", title = "", type = "string")
-      confTable <- classificationResult[["confTable"]]
+      confTable <- fullConfTable
       if (options[["confusionProportions"]]) {
         confTable <- round(confTable / classificationResult[["ntest"]], 2)
       }
@@ -383,7 +401,7 @@
     } else {
       table$addColumnInfo(name = "pred_name", title = "", type = "string")
       table$addColumnInfo(name = "varname_pred", title = "", type = "string")
-      confTable <- t(classificationResult[["confTable"]])
+      confTable <- t(fullConfTable)
       if (options[["confusionProportions"]]) {
         confTable <- round(confTable / classificationResult[["ntest"]], 2)
       }
